@@ -1,30 +1,37 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyTokenEdge, SESSION_COOKIE } from "@/lib/auth";
+import { verifyToken, SESSION_COOKIE, homeForRole, type Role } from "@/lib/session";
+
+// Area yang wajib login, beserta role yang boleh masuk
+const AREA: { prefix: string; roles: Role[] }[] = [
+  { prefix: "/admin", roles: ["ADMIN"] },
+  { prefix: "/dashboard", roles: ["MARKETER"] },
+  { prefix: "/loker-saya", roles: ["PENCARI_KERJA"] },
+  { prefix: "/lamaran", roles: ["PENCARI_KERJA"] },
+  { prefix: "/profil", roles: ["PENCARI_KERJA"] },
+  { prefix: "/akun", roles: ["ADMIN", "MARKETER", "PENCARI_KERJA"] },
+  { prefix: "/notifikasi", roles: ["ADMIN", "MARKETER", "PENCARI_KERJA"] },
+];
 
 export async function middleware(req: NextRequest) {
-  const { pathname } = req.nextUrl;
+  const { pathname, search } = req.nextUrl;
+  const area = AREA.find((a) => pathname === a.prefix || pathname.startsWith(a.prefix + "/"));
+  if (!area) return NextResponse.next();
+
   const token = req.cookies.get(SESSION_COOKIE)?.value;
-  const session = token ? await verifyTokenEdge(token) : null;
+  const session = token ? await verifyToken(token) : null;
 
-  const isDashboard = pathname.startsWith("/dashboard");
-  const isLokerSaya = pathname.startsWith("/loker-saya");
-
-  if ((isDashboard || isLokerSaya) && !session) {
+  if (!session) {
     const url = req.nextUrl.clone();
     url.pathname = "/auth/login";
-    url.searchParams.set("redirect", pathname);
+    url.search = "";
+    url.searchParams.set("redirect", pathname + search);
     return NextResponse.redirect(url);
   }
 
-  if (isDashboard && session && session.role !== "MARKETER") {
+  if (!area.roles.includes(session.role)) {
     const url = req.nextUrl.clone();
-    url.pathname = "/loker";
-    return NextResponse.redirect(url);
-  }
-
-  if (isLokerSaya && session && session.role !== "PENCARI_KERJA") {
-    const url = req.nextUrl.clone();
-    url.pathname = "/dashboard";
+    url.pathname = homeForRole(session.role);
+    url.search = "";
     return NextResponse.redirect(url);
   }
 
@@ -32,5 +39,13 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/loker-saya/:path*"],
+  matcher: [
+    "/admin/:path*",
+    "/dashboard/:path*",
+    "/loker-saya/:path*",
+    "/lamaran/:path*",
+    "/profil/:path*",
+    "/akun/:path*",
+    "/notifikasi/:path*",
+  ],
 };

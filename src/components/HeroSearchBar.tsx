@@ -13,43 +13,44 @@ export default function HeroSearchBar() {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const params = new URLSearchParams();
-    if (q) params.set("q", q);
+    if (q.trim()) params.set("q", q.trim());
     if (provinsi) params.set("provinsi", provinsi);
-    router.push(`/loker?${params.toString()}`);
+    const qs = params.toString();
+    router.push(qs ? `/loker?${qs}` : "/loker");
   }
 
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex w-full flex-col gap-2 rounded-xl2 bg-white p-2 shadow-card-hover sm:flex-row sm:items-center"
+      role="search"
+      className="grid gap-1 rounded-xl bg-white p-1.5 shadow-kertas sm:grid-cols-[1.4fr_1fr_auto]"
     >
-      <div className="flex flex-1 items-center gap-2 px-3 py-2">
-        <Search size={18} className="shrink-0 text-ink-300" />
+      <label className="flex items-center gap-2.5 rounded-lg px-3 py-3">
+        <Search size={18} className="shrink-0 text-kobalt-600" />
+        <span className="sr-only">Posisi, perusahaan, atau kota</span>
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Cari posisi, perusahaan, atau kata kunci..."
-          className="w-full bg-transparent text-sm text-ink-900 placeholder:text-ink-300 focus:outline-none"
+          placeholder="Posisi, perusahaan, atau kota"
+          className="w-full bg-transparent text-[15px] text-tinta placeholder:text-tinta-400 focus:outline-none"
         />
-      </div>
-      <div className="hidden h-8 w-px bg-ink-100 sm:block" />
-      <div className="flex flex-1 items-center gap-2 px-3 py-2">
-        <MapPin size={18} className="shrink-0 text-ink-300" />
+      </label>
+      <label className="flex items-center gap-2.5 rounded-lg border-garis px-3 py-3 sm:border-l sm:rounded-none">
+        <MapPin size={18} className="shrink-0 text-kobalt-600" />
+        <span className="sr-only">Provinsi</span>
         <select
           value={provinsi}
           onChange={(e) => setProvinsi(e.target.value)}
-          className="w-full bg-transparent text-sm text-ink-900 focus:outline-none"
+          className="w-full cursor-pointer bg-transparent text-[15px] text-tinta focus:outline-none"
         >
-          <option value="">Semua Lokasi</option>
+          <option value="">Semua provinsi</option>
           {PROVINSI_LIST.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
+            <option key={p} value={p}>{p}</option>
           ))}
         </select>
-      </div>
-      <button type="submit" className="btn-gold shrink-0">
-        Cari Kerja
+      </label>
+      <button type="submit" className="btn-accent !rounded-lg !px-6 !py-3 text-[15px]">
+        Cari loker
       </button>
     </form>
   );

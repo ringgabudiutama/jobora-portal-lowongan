@@ -1,18 +1,43 @@
 "use client";
 
-import { Share2 } from "lucide-react";
+import { Share2, Link2 } from "lucide-react";
 import toast from "react-hot-toast";
 
-export default function ShareLowonganButton({ id }: { id: string }) {
+export default function ShareLowonganButton({
+  id,
+  judul,
+  variant = "compact",
+}: {
+  id: string;
+  judul?: string;
+  variant?: "compact" | "full";
+}) {
   async function handleShare() {
     const url = `${window.location.origin}/loker/${id}`;
-    await navigator.clipboard.writeText(url);
-    toast.success("Link lowongan disalin");
+    try {
+      if (variant === "full" && typeof navigator.share === "function") {
+        await navigator.share({ title: judul ?? "Lowongan di Jobora", url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      toast.success("Link lowongan disalin");
+    } catch (err) {
+      if ((err as Error)?.name === "AbortError") return;
+      window.prompt("Salin link lowongan ini:", url);
+    }
+  }
+
+  if (variant === "full") {
+    return (
+      <button type="button" onClick={handleShare} className="btn-ghost w-full">
+        <Share2 size={16} /> Bagikan lowongan
+      </button>
+    );
   }
 
   return (
-    <button onClick={handleShare} className="rounded bg-ink-100 px-2.5 py-1 text-xs font-semibold text-ink-700 hover:bg-ink-100/70">
-      <Share2 size={12} className="inline -mt-0.5 mr-1" /> Bagikan
+    <button type="button" onClick={handleShare} className="btn-ghost btn-sm" title="Salin link publik">
+      <Link2 size={14} /> Salin link
     </button>
   );
 }

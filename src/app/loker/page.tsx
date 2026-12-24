@@ -1,99 +1,198 @@
+import type { Metadata } from "next";
+import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import LowonganCard from "@/components/LowonganCard";
+import LowonganRow from "@/components/LowonganRow";
 import { prisma } from "@/lib/prisma";
-import { KATEGORI_LOWONGAN, PROVINSI_LIST, TIPE_PEKERJAAN_LABEL } from "@/lib/categories";
-import { SearchX } from "lucide-react";
-import type { Prisma } from "@prisma/client";
+import { activeWhere } from "@/lib/queries";
+import { KATEGORI_LOWONGAN, PROVINSI_LIST, TIPE_PEKERJAAN_LABEL, kategoriValues } from "@/lib/categories";
+import { formatAngka } from "@/lib/utils";
+import { SearchX, Search, X, ChevronLeft, ChevronRight } from "lucide-react";
+import type { Prisma, TipePekerjaan } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Cari loker" };
+
+const PER_PAGE = 12;
 
 type SearchParams = {
   q?: string;
   kategori?: string;
   provinsi?: string;
   tipe?: string;
+  urut?: string;
+  page?: string;
 };
 
-export default async function LokerPage({
-  searchParams,
-}: {
-  searchParams: Promise<SearchParams>;
-}) {
+export default async function LokerPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
+  const q = sp.q?.trim() ?? "";
+  const tipeValid = sp.tipe && sp.tipe in TIPE_PEKERJAAN_LABEL ? (sp.tipe as TipePekerjaan) : undefined;
+  const urut = sp.urut === "deadline" ? "deadline" : "terbaru";
+  const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
 
   const where: Prisma.LowonganWhereInput = {
-    status: "PUBLISH",
-    ...(sp.q
+    ...activeWhere(),
+    ...(q
       ? {
           OR: [
-            { judul: { contains: sp.q, mode: "insensitive" } },
-            { namaPerusahaan: { contains: sp.q, mode: "insensitive" } },
+            { judul: { contains: q, mode: "insensitive" } },
+            { namaPerusahaan: { contains: q, mode: "insensitive" } },
+            { kabupatenKota: { contains: q, mode: "insensitive" } },
+            { provinsi: { contains: q, mode: "insensitive" } },
           ],
         }
       : {}),
-    ...(sp.kategori ? { kategori: sp.kategori } : {}),
+    ...(sp.kategori ? { kategori: { in: kategoriValues(sp.kategori) } } : {}),
     ...(sp.provinsi ? { provinsi: sp.provinsi } : {}),
-    ...(sp.tipe ? { tipePekerjaan: sp.tipe as Prisma.LowonganWhereInput["tipePekerjaan"] } : {}),
+    ...(tipeValid ? { tipePekerjaan: tipeValid } : {}),
   };
 
-  const lowongan = await prisma.lowongan.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    take: 60,
-  });
+  const [total, lowongan] = await Promise.all([
+    prisma.lowongan.count({ where }),
+    prisma.lowongan.findMany({
+      where,
+      orderBy: urut === "deadline" ? [{ deadline: "asc" }, { createdAt: "desc" }] : { createdAt: "desc" },
+      skip: (page - 1) * PER_PAGE,
+      take: PER_PAGE,
+      include: { marketer: { select: { logoUrl: true } } },
+    }),
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(total / PER_PAGE));
+
+  const buildHref = (patch: Partial<SearchParams>) => {
+    const params = new URLSearchParams();
+    const merged = { q, kategori: sp.kategori, provinsi: sp.provinsi, tipe: tipeValid, urut: sp.urut, page: undefined, ...patch };
+    for (const [k, v] of Object.entries(merged)) if (v) params.set(k, String(v));
+    const s = params.toString();
+    return s ? `/loker?${s}` : "/loker";
+  };
+
+  const chips = [
+    q && { label: `"${q}"`, href: buildHref({ q: undefined }) },
+    sp.kategori && { label: sp.kategori, href: buildHref({ kategori: undefined }) },
+    sp.provinsi && { label: sp.provinsi, href: buildHref({ provinsi: undefined }) },
+    tipeValid && { label: TIPE_PEKERJAAN_LABEL[tipeValid], href: buildHref({ tipe: undefined }) },
+  ].filter(Boolean) as { label: string; href: string }[];
+
+  const urutLink = (key: "terbaru" | "deadline", label: string) => (
+    <Link
+      href={buildHref({ urut: key === "deadline" ? "deadline" : undefined })}
+      aria-current={urut === key ? "true" : undefined}
+      className={`border-b-2 pb-1 ${urut === key ? "border-oranye-400 font-bold text-tinta" : "border-transparent text-tinta-500 hover:text-tinta"}`}
+    >
+      {label}
+    </Link>
+  );
 
   return (
-    <div className="min-h-screen bg-ink-100">
+    <div className="flex min-h-screen flex-col">
       <Navbar />
 
-      <section className="bg-navy-950 px-4 py-10 sm:px-6">
-        <div className="mx-auto max-w-6xl">
-          <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">Lowongan Kerja</h1>
-          <p className="mt-1 text-sm text-ink-300">{lowongan.length} lowongan ditemukan</p>
-
-          <form method="GET" className="mt-6 grid grid-cols-1 gap-2 rounded-xl2 bg-white p-3 sm:grid-cols-[1fr_auto_auto_auto_auto]">
-            <input
-              name="q"
-              defaultValue={sp.q}
-              placeholder="Cari posisi atau perusahaan..."
-              className="input-field sm:!border-none"
-            />
-            <select name="kategori" defaultValue={sp.kategori} className="input-field sm:w-48">
-              <option value="">Semua Kategori</option>
-              {KATEGORI_LOWONGAN.map((k) => (
-                <option key={k.nama} value={k.nama}>{k.nama}</option>
-              ))}
-            </select>
-            <select name="provinsi" defaultValue={sp.provinsi} className="input-field sm:w-40">
-              <option value="">Semua Provinsi</option>
-              {PROVINSI_LIST.map((p) => (
-                <option key={p} value={p}>{p}</option>
-              ))}
-            </select>
-            <select name="tipe" defaultValue={sp.tipe} className="input-field sm:w-36">
-              <option value="">Semua Tipe</option>
-              {Object.entries(TIPE_PEKERJAAN_LABEL).map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
-              ))}
-            </select>
-            <button type="submit" className="btn-primary">Terapkan</button>
+      <section className="border-b border-garis bg-white">
+        <div className="container-page py-8">
+          <h1 className="page-title sm:text-[2.25rem]">Cari loker</h1>
+          <form method="GET" action="/loker" className="mt-5 grid grid-cols-1 gap-2 md:grid-cols-[1.6fr_1fr_1fr_0.9fr_auto]">
+            <label className="relative">
+              <span className="sr-only">Posisi, perusahaan, atau kota</span>
+              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-kobalt-600" />
+              <input name="q" defaultValue={q} placeholder="Posisi, perusahaan, atau kota" className="input-field pl-9" />
+            </label>
+            <label>
+              <span className="sr-only">Bidang</span>
+              <select name="kategori" defaultValue={sp.kategori ?? ""} className="input-field">
+                <option value="">Semua bidang</option>
+                {KATEGORI_LOWONGAN.map((k) => (
+                  <option key={k.nama} value={k.nama}>{k.nama}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span className="sr-only">Provinsi</span>
+              <select name="provinsi" defaultValue={sp.provinsi ?? ""} className="input-field">
+                <option value="">Semua provinsi</option>
+                {PROVINSI_LIST.map((p) => (
+                  <option key={p} value={p}>{p}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span className="sr-only">Tipe pekerjaan</span>
+              <select name="tipe" defaultValue={tipeValid ?? ""} className="input-field">
+                <option value="">Semua tipe</option>
+                {Object.entries(TIPE_PEKERJAAN_LABEL).map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </select>
+            </label>
+            {urut === "deadline" && <input type="hidden" name="urut" value="deadline" />}
+            <button type="submit" className="btn-primary">Cari</button>
           </form>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <section className="container-page py-8">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm text-tinta-700">
+              <b className="font-display text-xl text-tinta">{formatAngka(total)}</b> loker aktif{chips.length > 0 ? " untuk" : ""}
+            </p>
+            {chips.map((c) => (
+              <Link key={c.label} href={c.href} className="badge-brand hover:bg-kobalt-100" aria-label={`Hapus filter ${c.label}`}>
+                {c.label} <X size={12} />
+              </Link>
+            ))}
+            {chips.length > 1 && (
+              <Link href="/loker" className="text-xs font-semibold text-tinta-500 underline underline-offset-2 hover:text-tinta">
+                Hapus semua filter
+              </Link>
+            )}
+          </div>
+          <div className="flex items-center gap-4 text-sm">
+            <span className="text-tinta-500">Urutkan</span>
+            {urutLink("terbaru", "Terbaru")}
+            {urutLink("deadline", "Deadline terdekat")}
+          </div>
+        </div>
+
         {lowongan.length === 0 ? (
           <div className="card flex flex-col items-center gap-3 p-14 text-center">
-            <SearchX size={28} className="text-ink-300" />
-            <p className="text-sm text-ink-500">Tidak ada lowongan yang cocok dengan pencarianmu.</p>
+            <SearchX size={26} className="text-tinta-300" />
+            <p className="font-display text-xl font-semibold">Belum ada loker yang cocok</p>
+            <p className="max-w-sm text-sm text-tinta-500">Pakai kata kunci lain atau kurangi filter.</p>
+            {chips.length > 0 && (
+              <Link href="/loker" className="btn-outline mt-2">Lihat semua loker</Link>
+            )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="card divide-y divide-garis overflow-hidden">
             {lowongan.map((l) => (
-              <LowonganCard key={l.id} {...l} />
+              <LowonganRow key={l.id} {...l} />
             ))}
-          </div>
+          </ul>
+        )}
+
+        {totalPages > 1 && (
+          <nav className="mt-8 flex items-center justify-center gap-2" aria-label="Halaman">
+            {page > 1 ? (
+              <Link href={buildHref({ page: String(page - 1) })} className="btn-outline btn-sm">
+                <ChevronLeft size={14} /> Sebelumnya
+              </Link>
+            ) : (
+              <span className="btn-outline btn-sm pointer-events-none opacity-40"><ChevronLeft size={14} /> Sebelumnya</span>
+            )}
+            <span className="px-3 text-sm text-tinta-500">
+              Halaman <b className="text-tinta">{page}</b> dari {totalPages}
+            </span>
+            {page < totalPages ? (
+              <Link href={buildHref({ page: String(page + 1) })} className="btn-outline btn-sm">
+                Berikutnya <ChevronRight size={14} />
+              </Link>
+            ) : (
+              <span className="btn-outline btn-sm pointer-events-none opacity-40">Berikutnya <ChevronRight size={14} /></span>
+            )}
+          </nav>
         )}
       </section>
 

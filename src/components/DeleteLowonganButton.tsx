@@ -4,44 +4,68 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { Trash2 } from "lucide-react";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { readJson } from "@/lib/utils";
 
-export default function DeleteLowonganButton({ id, judul }: { id: string; judul: string }) {
+export default function DeleteLowonganButton({
+  id,
+  judul,
+  redirectTo,
+  size = "sm",
+}: {
+  id: string;
+  judul: string;
+  redirectTo?: string;
+  size?: "sm" | "md";
+}) {
   const router = useRouter();
-  const [confirming, setConfirming] = useState(false);
+  const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function handleDelete() {
     setLoading(true);
-    const res = await fetch(`/api/lowongan/${id}`, { method: "DELETE" });
-    setLoading(false);
-    if (!res.ok) {
-      toast.error("Gagal menghapus lowongan");
-      return;
+    try {
+      const res = await fetch(`/api/lowongan/${id}`, { method: "DELETE" });
+      const data = await readJson(res);
+      if (!res.ok) {
+        toast.error(data.error ?? "Gagal menghapus lowongan");
+        return;
+      }
+      toast.success("Lowongan dihapus");
+      setOpen(false);
+      if (redirectTo) router.push(redirectTo);
+      router.refresh();
+    } catch {
+      toast.error("Koneksi bermasalah, coba lagi");
+    } finally {
+      setLoading(false);
     }
-    toast.success("Lowongan dihapus");
-    router.refresh();
-  }
-
-  if (confirming) {
-    return (
-      <span className="inline-flex items-center gap-1.5">
-        <button onClick={handleDelete} disabled={loading} className="rounded bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700">
-          {loading ? "..." : "Yakin?"}
-        </button>
-        <button onClick={() => setConfirming(false)} className="rounded border border-ink-100 px-2.5 py-1 text-xs font-semibold text-ink-500">
-          Batal
-        </button>
-      </span>
-    );
   }
 
   return (
-    <button
-      onClick={() => setConfirming(true)}
-      title={`Hapus ${judul}`}
-      className="rounded bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-100"
-    >
-      <Trash2 size={12} className="inline -mt-0.5 mr-1" /> Hapus
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className={`btn-ghost ${size === "sm" ? "btn-sm" : ""} text-red-600 hover:bg-red-50 hover:text-red-700`}
+        title="Hapus lowongan"
+      >
+        <Trash2 size={size === "sm" ? 14 : 16} /> Hapus
+      </button>
+      <ConfirmDialog
+        open={open}
+        danger
+        loading={loading}
+        title="Hapus lowongan ini?"
+        description={
+          <>
+            <b>{judul}</b> akan dihapus permanen, termasuk semua lamaran yang masuk, evidence, dan simpanan pelamar. Jika hanya ingin berhenti menerima pelamar, pilih <b>Tutup</b>.
+          </>
+        }
+        confirmLabel="Hapus permanen"
+        onConfirm={handleDelete}
+        onClose={() => setOpen(false)}
+      />
+    </>
   );
 }

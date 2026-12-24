@@ -7,37 +7,129 @@
     scroll-behavior: smooth;
   }
   body {
-    @apply bg-ink-100 text-ink-900 font-body antialiased;
+    @apply bg-kertas font-body text-tinta antialiased;
   }
-  h1, h2, h3, h4 {
-    @apply font-display;
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-bold text-tinta;
+    letter-spacing: -0.012em;
   }
   :focus-visible {
-    outline: 2px solid #2563EB;
+    outline: 2px solid #ff914d;
     outline-offset: 2px;
+  }
+  ::selection {
+    background: #ffc9a3;
+    color: #0e1b3d;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
 @layer components {
-  .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-card transition hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed;
+  .container-page {
+    @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
   }
-  .btn-gold {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-gold-400 px-5 py-2.5 text-sm font-semibold text-navy-950 shadow-card transition hover:bg-gold-500;
+
+  /* Tombol */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply btn bg-kobalt-600 text-white hover:bg-kobalt-700;
+  }
+  .btn-accent {
+    @apply btn bg-oranye-400 text-tinta hover:bg-oranye-300;
   }
   .btn-outline {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-ink-300 bg-white px-5 py-2.5 text-sm font-semibold text-ink-700 transition hover:border-brand-500 hover:text-brand-600;
+    @apply btn border border-garis bg-white text-tinta hover:border-tinta;
   }
+  .btn-ghost {
+    @apply btn font-semibold text-tinta-700 hover:bg-kertas-dark hover:text-tinta;
+  }
+  .btn-danger {
+    @apply btn bg-red-600 text-white hover:bg-red-700;
+  }
+  .btn-sm {
+    @apply px-2.5 py-1.5 text-xs;
+  }
+
+  /* Permukaan */
   .card {
-    @apply rounded-xl2 border border-ink-100 bg-white shadow-card transition hover:shadow-card-hover;
+    @apply rounded-xl2 border border-garis bg-white;
   }
+  .card-hover {
+    @apply transition-colors hover:border-tinta-400;
+  }
+
+  /* Form */
   .input-field {
-    @apply w-full rounded-lg border border-ink-100 bg-white px-3.5 py-2.5 text-sm text-ink-900 placeholder:text-ink-300 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100;
+    @apply w-full rounded-lg border border-garis bg-white px-3.5 py-2.5 text-sm text-tinta placeholder:text-tinta-400 transition focus:border-kobalt-600 focus:outline-none focus:ring-2 focus:ring-kobalt-100 disabled:bg-kertas;
   }
   .label-field {
-    @apply mb-1.5 block text-sm font-medium text-ink-700;
+    @apply mb-1.5 block text-sm font-bold text-tinta;
   }
+  .help-text {
+    @apply mt-1.5 text-xs text-tinta-500;
+  }
+
+  /* Badge status */
   .badge {
-    @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium;
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold;
+  }
+  .badge-success {
+    @apply badge bg-emerald-50 text-emerald-800;
+  }
+  .badge-muted {
+    @apply badge bg-kertas-dark text-tinta-500;
+  }
+  .badge-warning {
+    @apply badge bg-oranye-100 text-oranye-600;
+  }
+  .badge-danger {
+    @apply badge bg-red-50 text-red-700;
+  }
+  .badge-brand {
+    @apply badge bg-kobalt-50 text-kobalt-700;
+  }
+
+  .page-title {
+    @apply font-display text-[1.75rem] font-extrabold leading-tight text-tinta;
+  }
+  .page-subtitle {
+    @apply mt-1 text-sm text-tinta-500;
+  }
+
+  /* Stabilo oranye untuk gaji */
+  .stabilo {
+    background: linear-gradient(transparent 62%, #ffc9a3 62%, #ffc9a3 96%, transparent 96%);
+    @apply px-0.5;
+  }
+
+  /* Papan kobalt dengan lubang pegboard */
+  .papan {
+    background-color: #034ead;
+    background-image: radial-gradient(circle at center, rgba(3, 40, 100, 0.55) 2.5px, transparent 3px);
+    background-size: 28px 28px;
+    background-position: 14px 14px;
+  }
+
+  /* Pamflet yang ditempel */
+  .pamflet {
+    @apply relative rounded-[4px] bg-white shadow-kertas;
+  }
+  .selotip {
+    @apply absolute -top-3 left-1/2 h-6 w-20 -translate-x-1/2 rotate-[-4deg];
+    background: rgba(255, 228, 196, 0.78);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
   }
 }

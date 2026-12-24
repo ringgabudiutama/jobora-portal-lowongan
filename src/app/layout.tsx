@@ -1,29 +1,32 @@
-import type { Metadata } from "next";
-import { Sora, Inter } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Poppins } from "next/font/google";
 import "./globals.css";
 import ToasterProvider from "@/components/ToasterProvider";
 
-const sora = Sora({
+// Poppins: sans geometris yang umum dipakai website perusahaan Indonesia, tegas di ketebalan bold
+const poppins = Poppins({
   subsets: ["latin"],
-  variable: "--font-sora",
-  weight: ["600", "700", "800"],
-});
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  weight: ["400", "500", "600", "700"],
+  variable: "--font-body",
+  weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "KarirKu — Temukan Karier Impianmu",
+  title: {
+    default: "Jobora: Job + Opportunity, info loker terbaru dari perusahaan",
+    template: "%s | Jobora",
+  },
   description:
-    "Platform lowongan kerja terpercaya. Temukan ribuan lowongan dari perusahaan terverifikasi, atau pasang lowongan perusahaanmu di KarirKu.",
+    "Cari lowongan kerja terbaru dari berbagai perusahaan di Indonesia, atau pasang lowongan perusahaanmu secara gratis di Jobora.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#034EAD",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id" className={`${sora.variable} ${inter.variable}`}>
+    <html lang="id" className={poppins.variable}>
       <body>
         <ToasterProvider />
         {children}

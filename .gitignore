@@ -4,3 +4,8 @@ node_modules
 .env.local
 *.log
 .DS_Store
+public/uploads
+*.tsbuildinfo
+
+# Dokumen pengguna yang disimpan lokal (privat)
+/storage

@@ -11,6 +11,74 @@ datasource db {
 enum Role {
   MARKETER
   PENCARI_KERJA
+  ADMIN
+}
+
+// Status verifikasi akun perusahaan oleh admin.
+// Pencari kerja & admin selalu DISETUJUI.
+enum StatusVerifikasi {
+  BELUM_DIAJUKAN
+  MENUNGGU
+  DISETUJUI
+  DITOLAK
+}
+
+// Bentuk badan usaha perusahaan; menentukan dokumen legal yang wajib diunggah.
+enum BentukUsaha {
+  PT
+  PT_PERORANGAN
+  CV
+  FIRMA
+  KOPERASI
+  YAYASAN
+  BUMN_BUMD
+  USAHA_PERSEORANGAN
+  INSTANSI_PEMERINTAH
+}
+
+// Jenis berkas yang diunggah pengguna. Disimpan privat, dibuka lewat /api/berkas/[id] dengan cek akses.
+enum JenisBerkas {
+  // Perusahaan
+  NIB
+  NPWP_PERUSAHAAN
+  AKTA_PENDIRIAN
+  AKTA_PERUBAHAN
+  SK_KEMENKUMHAM
+  KTP_PENANGGUNG_JAWAB
+  SURAT_KUASA
+  // Pencari kerja
+  CV
+  KTP
+  IJAZAH
+  TRANSKRIP
+  KETERANGAN_STUDI
+  PAS_FOTO
+  SERTIFIKAT
+  SKCK
+  PORTOFOLIO
+}
+
+enum JenisKelamin {
+  LAKI_LAKI
+  PEREMPUAN
+}
+
+enum Jenjang {
+  SMA
+  SMK
+  D1
+  D2
+  D3
+  D4
+  S1
+  S2
+  S3
+}
+
+enum StatusLaporan {
+  BARU
+  DITINDAKLANJUTI
+  DIABAIKAN
 }
 
 enum TipePekerjaan {
@@ -42,6 +110,15 @@ enum StatusLowongan {
   DITUTUP
 }
 
+enum StatusLamaran {
+  DIKIRIM
+  DITINJAU
+  WAWANCARA
+  DITERIMA
+  DITOLAK
+  DIBATALKAN
+}
+
 model User {
   id           String   @id @default(cuid())
   name         String
@@ -52,11 +129,99 @@ model User {
   companyName  String? // filled when role = MARKETER, used as default for new listings
   createdAt    DateTime @default(now())
 
-  lowongan   Lowongan[]
-  savedJobs  SavedJob[]
-  dokumen    Dokumen[]
+  // Keamanan akun
+  sessionVersion Int       @default(0) // naik saat password diganti -> sesi lama tidak berlaku
+  loginGagal     Int       @default(0)
+  terkunciHingga DateTime?
+
+  // Data perusahaan & verifikasi (role = MARKETER)
+  jabatan            String?
+  bidangUsaha        String?
+  alamatPerusahaan   String?
+  kotaPerusahaan     String?
+  websitePerusahaan  String?
+  logoUrl            String? // logo publik perusahaan
+  bentukUsaha        BentukUsaha?
+  kbli               String?
+  tahunBerdiri       Int?
+  jumlahKaryawan     String?
+  deskripsiPerusahaan String? @db.Text
+  teleponKantor      String?
+  emailPerusahaan    String?
+  provinsiPerusahaan String?
+  kecamatanPerusahaan String?
+  kodePosPerusahaan  String?
+  nib                String?
+  legalitasUrl       String? // versi lama (satu file legalitas); kini diganti model Berkas. Dibiarkan supaya db push tidak menghapus data.
+  npwpPerusahaan     String?
+  noAktaPendirian    String?
+  tanggalAktaPendirian DateTime?
+  notarisAkta        String?
+  noSkKemenkumham    String?
+  nikPenanggungJawab String?
+  berkasBermasalah   JenisBerkas[] // ditandai admin saat menolak
+  statusVerifikasi   StatusVerifikasi @default(DISETUJUI)
+  catatanVerifikasi  String?          @db.Text
+  diajukanPada       DateTime?
+  diverifikasiPada   DateTime?
+
+  lowongan     Lowongan[]
+  savedJobs    SavedJob[]
+  dokumen      Dokumen[]
+  lamaran      Lamaran[]
+  notifikasi   Notifikasi[]
+  resetTokens  PasswordResetToken[]
+  laporan      Laporan[]
+  berkas       Berkas[]
+  profilPelamar ProfilPelamar?
+  pendidikan   RiwayatPendidikan[]
+  pengalamanKerja RiwayatKerja[]
 
   @@index([role])
+  @@index([statusVerifikasi])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique // SHA-256 dari token; token asli hanya ada di email
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Notifikasi {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  judul     String
+  pesan     String   @db.Text
+  link      String?
+  dibaca    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, dibaca])
+}
+
+// Laporan lowongan mencurigakan dari pengguna, ditangani admin.
+model Laporan {
+  id          String        @id @default(cuid())
+  lowonganId  String
+  lowongan    Lowongan      @relation(fields: [lowonganId], references: [id], onDelete: Cascade)
+  pelaporId   String
+  pelapor     User          @relation(fields: [pelaporId], references: [id], onDelete: Cascade)
+  alasan      String
+  detail      String?       @db.Text
+  status      StatusLaporan @default(BARU)
+  catatanAdmin String?      @db.Text
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([status])
+  @@index([lowonganId])
 }
 
 model Lowongan {
@@ -89,12 +254,15 @@ model Lowongan {
   fotoUrl           String?
 
   status    StatusLowongan @default(PUBLISH)
+  alasanDitutupAdmin String? // diisi bila admin menutup lowongan (moderasi)
   views     Int            @default(0)
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
 
   evidence  Evidence[]
   savedBy   SavedJob[]
+  lamaran   Lamaran[]
+  laporan   Laporan[]
 
   @@index([kategori])
   @@index([provinsi])
@@ -128,4 +296,122 @@ model Dokumen {
   nama      String
   fileUrl   String
   createdAt DateTime @default(now())
+}
+
+// Lamaran yang dikirim pencari kerja ke sebuah lowongan.
+// Data diri disimpan sebagai salinan supaya tidak berubah walau profil diubah.
+model Lamaran {
+  id                 String        @id @default(cuid())
+  lowonganId         String
+  lowongan           Lowongan      @relation(fields: [lowonganId], references: [id], onDelete: Cascade)
+  pelamarId          String
+  pelamar            User          @relation(fields: [pelamarId], references: [id], onDelete: Cascade)
+
+  nama               String
+  email              String
+  whatsapp           String
+  pendidikanTerakhir Pendidikan
+  domisili           String
+  cvUrl              String
+  suratLamaran       String?       @db.Text
+
+  status             StatusLamaran @default(DIKIRIM)
+  pesanUntukPelamar  String?       @db.Text // terlihat oleh pelamar
+  catatanInternal    String?       @db.Text // hanya terlihat oleh perusahaan
+  jadwalWawancara    DateTime?
+  lokasiWawancara    String?
+
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  riwayat            RiwayatLamaran[]
+
+  @@unique([lowonganId, pelamarId])
+  @@index([pelamarId])
+  @@index([status])
+}
+
+// Jejak setiap perubahan status lamaran (untuk timeline).
+model RiwayatLamaran {
+  id        String        @id @default(cuid())
+  lamaranId String
+  lamaran   Lamaran       @relation(fields: [lamaranId], references: [id], onDelete: Cascade)
+  status    StatusLamaran
+  catatan   String?       @db.Text
+  createdAt DateTime      @default(now())
+
+  @@index([lamaranId])
+}
+
+// Berkas/dokumen pengguna. `lokasi` (URL Blob atau kunci file lokal) tidak pernah dikirim ke browser.
+// Berkas lama tidak dihapus saat diganti (aktif = false) supaya lamaran yang sudah terkirim tetap bisa dibuka.
+model Berkas {
+  id         String      @id @default(cuid())
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jenis      JenisBerkas
+  namaFile   String
+  mime       String
+  ukuran     Int
+  lokasi     String
+  keterangan String?
+  aktif      Boolean     @default(true)
+  createdAt  DateTime    @default(now())
+
+  @@index([userId, jenis, aktif])
+}
+
+// Data diri pencari kerja (1:1 dengan User).
+model ProfilPelamar {
+  userId         String        @id
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nik            String
+  tempatLahir    String
+  tanggalLahir   DateTime
+  jenisKelamin   JenisKelamin
+  provinsi       String
+  kota           String
+  alamat         String
+  kodePos        String?
+  ringkasan      String?       @db.Text
+  keahlian       String[]
+  bahasa         String?
+  linkedin       String?
+  portofolioUrl  String?
+  ekspektasiGaji String?
+  siapBekerja    String?
+  tanpaPengalaman Boolean      @default(false)
+  updatedAt      DateTime      @updatedAt
+}
+
+model RiwayatPendidikan {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jenjang    Jenjang
+  institusi  String
+  jurusan    String?
+  tahunMasuk Int
+  tahunLulus Int?
+  masihStudi Boolean  @default(false)
+  nilai      String?
+  urutan     Int      @default(0)
+
+  @@index([userId])
+}
+
+model RiwayatKerja {
+  id           String        @id @default(cuid())
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  posisi       String
+  perusahaan   String
+  tipe         TipePekerjaan
+  mulai        DateTime
+  selesai      DateTime?
+  masihBekerja Boolean       @default(false)
+  deskripsi    String?       @db.Text
+  urutan       Int           @default(0)
+
+  @@index([userId])
 }
